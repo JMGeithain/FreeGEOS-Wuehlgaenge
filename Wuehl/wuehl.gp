@@ -1,6 +1,6 @@
 ##############################################################################
 #
-#  PROJEKT:   Wuehlgaenge 1.0 fuer FreeGEOS
+#  PROJEKT:   Wuehlgaenge 1.1 fuer FreeGEOS
 #  DATEI:     wuehl.gp  -  Geode-Parameter fuer den GLUE-Linker
 #
 ##############################################################################
@@ -161,6 +161,7 @@ resource DrawCode     code read-only shared
 resource HudCode      code read-only shared
 resource MoveCode     code read-only shared
 resource LogicCode    code read-only shared
+resource DatCode      code read-only shared
 
 export WGAppClass
 export WGContentClass

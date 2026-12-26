@@ -1,6 +1,6 @@
 /***********************************************************************
  *
- *  PROJEKT:   Wuehlgaenge 1.0 fuer FreeGEOS
+ *  PROJEKT:   Wuehlgaenge 1.1 fuer FreeGEOS
  *  DATEI:     wgregel.goh  -  Spielregeln und Computergegner
  *
  *  Reines Rechnen, ohne GEOS: laesst sich mit tools/pruefe_regeln.c auch

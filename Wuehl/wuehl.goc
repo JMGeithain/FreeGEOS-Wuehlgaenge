@@ -1,6 +1,6 @@
 /***********************************************************************
  *
- *  PROJEKT:   Wuehlgaenge 1.0 fuer FreeGEOS
+ *  PROJEKT:   Wuehlgaenge 1.1 fuer FreeGEOS
  *  DATEI:     wuehl.goc  -  Hauptdatei: Klassen, Oberflaeche, Nachrichten
  *
  *  Ein Schiebespiel unter der Erde: Maulwurf, Hamster, Kaninchen und
@@ -48,6 +48,7 @@
 #include <string.h>
 #include <input.h>
 #include <initfile.h>
+#include <file.h>
 #include <sound.h>
 #include "wgasm.h"
 
@@ -57,6 +58,7 @@
 
 #define HELP_FILE   "W\237hlg\212nge Hilfe" /* USERDATA\HELP */
 #define INI_CAT     "Wuehlgaenge"           /* Abschnitt in GEOS.INI */
+#define DAT_FILE    "WUEHL.DAT"             /* Spielstand usw. in USERDATA */
 
 #define MIN_W       568         /* kleinstes Spielfeld */
 #define MIN_H       384
@@ -147,6 +149,8 @@
 #define SND_WIN     10
 #define SND_LOSE    11
 #define NUM_SND     12
+
+@include "datei.goh"            /* ReadBlock, WriteBlock: Daten in DAT_FILE */
 
 /***********************************************************************
  *              Klassen
@@ -307,7 +311,7 @@
     HINT_MINIMUM_SIZE = { SST_PIXELS | 230, 0, 0 };     /* ganzer Titel */
 }
 @object GenGlyphClass WGAboutLine1 = { GI_visMoniker = "W\237hlg\212nge"; }
-@object GenGlyphClass WGAboutLine2 = { GI_visMoniker = "Version 1.0"; }
+@object GenGlyphClass WGAboutLine2 = { GI_visMoniker = "Version 1.1"; }
 @object GenGlyphClass WGAboutLogoGlyph = { GI_visMoniker = list { @WGAboutLogo }; }
 @object GenGlyphClass WGAboutLine4 = { GI_visMoniker = "2026 \251 by M\232llerjaner"; }
 @object GenGlyphClass WGAboutLine5 = { GI_visMoniker = "Johannes M\232ller, Syhra"; }
@@ -628,7 +632,7 @@ static sword   bubL, bubT, bubR, bubB;      /* Sprechblase ohne Spitze */
 static Box     signs[NUM_SEATS];            /* Namensschilder */
 static Box     solid[NUM_SOLID];            /* Knoepfe und Tafel */
 
-/* ---------- Spielstand; steht so auch in der GEOS.INI ---------- */
+/* ---------- Spielstand; steht so auch in WUEHL.DAT ---------- */
 
 /* Die Tiere heissen 0 Maulwurf, 1 Hamster, 2 Kaninchen, 3 Dachs */
 typedef struct {
@@ -908,15 +912,6 @@ StopTimer(void)
  *              Prozess: Start, Ende, Klang, Nachdenken
  ***********************************************************************/
 
-/* Datenblock lesen. RUECKGABE: TRUE = da und genau so gross */
-static Boolean
-ReadBlock(const char *key, void *buf, word size)
-{
-    word got = 0;
-    /* InitFileReadDataBuffer gibt FALSE zurueck, wenn der Eintrag da ist */
-    return !InitFileReadDataBuffer(INI_CAT, key, buf, size, &got) && got == size;
-}
-
 /* Einstellungen beim allerersten Start: ein Mensch gegen zwei Computer */
 static void
 DefaultGame(void)
@@ -1010,7 +1005,7 @@ DefaultGame(void)
     SoundExit();
     if (sMode == M_GAME && !sGame.fresh) sGame = sSave;
     else sGame.running = FALSE;
-    InitFileWriteData(INI_CAT, "Spiel", &sGame, sizeof(sGame));
+    WriteBlock("Spiel", &sGame, sizeof(sGame));
     InitFileWriteInteger(INI_CAT, "Optionen", sOpts);
     InitFileWriteInteger(INI_CAT, "Farben", sRgb);
     InitFileWriteInteger(INI_CAT, "Vollbild",

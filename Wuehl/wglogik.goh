@@ -1,6 +1,6 @@
 /***********************************************************************
  *
- *  PROJEKT:   Wuehlgaenge 1.0 fuer FreeGEOS
+ *  PROJEKT:   Wuehlgaenge 1.1 fuer FreeGEOS
  *  DATEI:     wglogik.goh  -  Spielablauf und Eingaben
  *
  *  Step() rechnet 1/30 Sekunde weiter. Nichts hier zeichnet: Geaenderte

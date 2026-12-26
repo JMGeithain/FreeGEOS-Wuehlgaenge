@@ -40,8 +40,7 @@ Ein eigenständiges Spiel mit eigenen Regeln, Figuren und Bildern.
 | N, F2 | neues Spiel: Mitspieler, Stärke, Ziel, Regenwurm |
 | V / T | volle Fenstergröße / Töne ein, aus |
 
-Ein angefangenes Spiel wird beim Beenden gesichert. Alles steht in `GEOS.INI`
-unter `[Wuehlgaenge]`.
+Ein angefangenes Spiel wird beim Beenden gesichert. Spielstand steht in `USERDATA\WUEHL.DAT`, die Optionen in `GEOS.INI` unter `[Wuehlgaenge]`.
 
 ## Quelltext
 
@@ -56,6 +55,7 @@ unter `[Wuehlgaenge]`.
 | `wgmal.goh`, `wgasm.h` | Bilder im Speicher zusammensetzen und drehen |
 | `wgton.goh` | Klänge |
 | `wgsprite.goh`, `wgicon.goh` | erzeugt von `tools/make_sprites.py`, `make_icon.py` |
+| `datei.goh` | Datenblöcke in `USERDATA\WUEHL.DAT`; in mehreren Programmen gleich |
 
 Alle Texte liegen in Ressourcen (ResEdit), Schrift ist die Systemschrift.
 Kennung `WUEH`, Hersteller-ID 16506.
@@ -79,5 +79,11 @@ In FreeGEOS (CI-latest, Dezember 2026) unter DOSBox 0.74 mit 60 000 Zyklen, 1024
 mit 64K Farben und VGA 640 x 480 mit 16 Farben: Maus und Tastatur, Tipp, Regenwurm,
 ein ganzes Spiel mit vier Computern auf dem Fehlerprüf-Kernel, Beenden und
 Fortsetzen. Die Klänge sind noch nicht angehört.
+
+## Änderungen
+
+- 1.1: Spielstand steht nicht mehr in der `GEOS.INI`, sondern in `USERDATA\WUEHL.DAT`. Die
+  `GEOS.INI` darf höchstens 25 000 Bytes groß werden, sonst startet FreeGEOS nicht.
+  Alte Einträge ziehen beim ersten Start von selbst um.
 
 2026 © Johannes Möller, Syhra – Apache-Lizenz 2.0

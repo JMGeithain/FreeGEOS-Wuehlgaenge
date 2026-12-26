@@ -1,4 +1,4 @@
-WšHLGŽNGE 1.0 FšR FREEGEOS
+WšHLGŽNGE 1.1 FšR FREEGEOS
 ==========================
 
 Ein Schiebe-Labyrinth unter der Wiese: Maulwurf, Hamster, Kaninchen und
@@ -20,6 +20,7 @@ BEDIENUNG
   V                           volle Fenstergr”áe ein/aus
   T                           T”ne ein/aus
 
-GEOS.INI  [Wuehlgaenge]  Spielstand und Optionen
+USERDATA\WUEHL.DAT      Spielstand
+GEOS.INI  [Wuehlgaenge]  Optionen
 
 2026 (c) by M”llerjaner - Johannes M”ller, Syhra
