@@ -1,0 +1,116 @@
+/***********************************************************************
+ *
+ *  PROJEKT:   Wuehlgaenge 1.0 fuer FreeGEOS
+ *  DATEI:     wgton.goh  -  Klaenge ueber die Sound-Bibliothek
+ *
+ *  Das Spielfeld (UI-Thread) ruft Snd(SND_...) auf; das schickt eine
+ *  Nachricht an den Prozess, der die Klaenge angemeldet hat und spielt.
+ *
+ ***********************************************************************/
+
+/* Eine Notenfolge besteht aus Befehlen: Instrument waehlen, Ton an,
+ * DeltaTick(n) = n Takte warten, Ton aus. NOTE fasst einen Ton zusammen. */
+#define INSTR(i)    ChangeEnvelope(0, i, IT_STANDARD_TABLE)
+#define NOTE(f, n)  VoiceOn(0, f, DYNAMIC_F), DeltaTick(n), VoiceOff(0)
+#define SONG_END    General(GE_END_OF_SONG)
+
+static const word sndStep0[] = {            /* Trippeln im Gang */
+    INSTR(IP_WOODBLOCK), NOTE(MIDDLE_E, 2), SONG_END
+};
+static const word sndStep1[] = {
+    INSTR(IP_WOODBLOCK), NOTE(MIDDLE_G, 2), SONG_END
+};
+static const word sndTurn[] = {             /* Stueck wird gedreht */
+    INSTR(IP_WOODBLOCK), NOTE(HIGH_C, 2), NOTE(HIGH_E, 2), SONG_END
+};
+static const word sndPush[] = {             /* Erde rumpelt */
+    INSTR(IP_LEAD_SQUARE), NOTE(MIDDLE_C / 4, 5), NOTE(MIDDLE_D / 4, 4),
+    NOTE(MIDDLE_C / 4, 5), NOTE(MIDDLE_D / 4, 4), NOTE(MIDDLE_C / 4, 7), SONG_END
+};
+static const word sndEat[] = {              /* gefunden! */
+    INSTR(IP_TINKLE_BELL), NOTE(MIDDLE_G, 2), NOTE(HIGH_C, 2), NOTE(HIGH_E, 5), SONG_END
+};
+static const word sndGold[] = {             /* die goldene Nuss */
+    INSTR(IP_TINKLE_BELL), NOTE(HIGH_C, 3), NOTE(HIGH_E, 3), NOTE(HIGH_G, 3),
+    NOTE(HIGH_E, 3), NOTE(HIGH_G, 10), SONG_END
+};
+static const word sndNo[] = {               /* das geht nicht */
+    INSTR(IP_LEAD_SQUARE), NOTE(MIDDLE_C / 2, 4), NOTE(MIDDLE_G / 4, 6), SONG_END
+};
+static const word sndJump[] = {             /* huepft zurueck auf das Feld */
+    INSTR(IP_WOODBLOCK), NOTE(MIDDLE_C, 2), NOTE(MIDDLE_G, 2), NOTE(HIGH_C, 3), SONG_END
+};
+static const word sndWorm[] = {             /* der Regenwurm graebt */
+    INSTR(IP_LEAD_SQUARE), NOTE(MIDDLE_C, 3), NOTE(MIDDLE_D, 3), NOTE(MIDDLE_E, 3),
+    NOTE(MIDDLE_D, 3), NOTE(MIDDLE_C, 5), SONG_END
+};
+static const word sndTip[] = {              /* der Tipp ist da */
+    INSTR(IP_TINKLE_BELL), NOTE(MIDDLE_E, 3), NOTE(HIGH_C, 6), SONG_END
+};
+static const word sndWin[] = {              /* gewonnen */
+    INSTR(IP_TINKLE_BELL), NOTE(MIDDLE_G, 5), NOTE(HIGH_C, 5), NOTE(MIDDLE_G, 3),
+    NOTE(HIGH_C, 3), NOTE(HIGH_E, 8), NOTE(HIGH_D, 4), NOTE(HIGH_E, 4),
+    NOTE(HIGH_G, 18), SONG_END
+};
+static const word sndLose[] = {             /* der Computer war schneller */
+    INSTR(IP_TINKLE_BELL), NOTE(MIDDLE_G, 8), NOTE(MIDDLE_E, 8),
+    NOTE(MIDDLE_D, 8), NOTE(MIDDLE_C, 18), SONG_END
+};
+
+/* Reihenfolge wie SND_... */
+static const word * const sndTab[NUM_SND] = {
+    sndStep0, sndStep1, sndTurn, sndPush, sndEat, sndGold, sndNo, sndJump,
+    sndWorm, sndTip, sndWin, sndLose
+};
+static MemHandle hSnd[NUM_SND];             /* NullHandle = bleibt stumm */
+static word      sSndLast = NUM_SND;        /* zuletzt gespielt */
+
+/* Klaenge anmelden (Prozess-Thread, beim Start) */
+static void
+SoundInit(void)
+{
+    word i;
+    for (i = 0; i < NUM_SND; i++) {
+        if (SoundAllocMusic(sndTab[i], 1, &hSnd[i]) != SOUND_ERROR_NO_ERRORS) {
+            hSnd[i] = NullHandle;
+        }
+    }
+}
+
+/* Klaenge anhalten und freigeben (Prozess-Thread, beim Ende) */
+static void
+SoundExit(void)
+{
+    word i;
+    for (i = 0; i < NUM_SND; i++) {
+        if (hSnd[i]) {
+            SoundStopMusic(hSnd[i]);
+            SoundFreeMusic(hSnd[i]);
+            hSnd[i] = NullHandle;
+        }
+    }
+}
+
+/* Klang spielen; der vorige wird abgebrochen (eine Stimme) */
+static void
+PlaySound(word snd)
+{
+    if (!hSnd[snd]) return;
+    if (sSndLast < NUM_SND && hSnd[sSndLast]) SoundStopMusic(hSnd[sSndLast]);
+    sSndLast = snd;
+    SoundPlayMusic(hSnd[snd], SP_GAME, 8, EOSF_UNLOCK);
+}
+
+/* Vom Spielfeld aus: Klang beim Prozess bestellen. sQuiet haelt leise
+ * Klaenge (SndSoft) zurueck, solange ein wichtigerer klingt. */
+static void
+Snd(word snd)
+{
+    if (sOpts & OPT_SOUND) @send process::MSG_WGP_SOUND(snd);
+    sQuiet = 3;
+}
+static void
+SndSoft(word snd)
+{
+    if (!sQuiet) Snd(snd);
+}

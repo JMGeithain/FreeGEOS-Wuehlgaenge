@@ -1,0 +1,430 @@
+/***********************************************************************
+ *
+ *  PROJEKT:   Wuehlgaenge 1.0 fuer FreeGEOS
+ *  DATEI:     wgregel.goh  -  Spielregeln und Computergegner
+ *
+ *  Reines Rechnen, ohne GEOS: laesst sich mit tools/pruefe_regeln.c auch
+ *  auf dem PC uebersetzen und pruefen.
+ *
+ *  Das Feld hat COLS x ROWS Erdstuecke, Nummer = Zeile * COLS + Spalte.
+ *  Stueck SPARE liegt daneben; damit wird geschoben.
+ *
+ ***********************************************************************/
+
+#pragma code_seg("RuleCode")
+
+#define COLS        8
+#define ROWS        7
+#define NUM_CELLS   56
+#define SPARE       56          /* das Stueck neben dem Feld */
+#define NO_CELL     255
+#define NUM_SEATS   4
+
+/* Gaenge eines Stuecks: Bits */
+#define G_N         1
+#define G_E         2
+#define G_S         4
+#define G_W         8
+
+/* Reihen zum Schieben: 0-7 Spalte nach unten, 8-15 Spalte nach oben,
+ * 16-22 Zeile nach rechts, 23-29 Zeile nach links */
+#define LN_UP       8
+#define LN_RIGHT    16
+#define LN_LEFT     23
+#define NUM_LINES   30
+#define NO_LINE     255
+
+/* Vorraete: 0 = keiner, sonst Bild + 1. Die goldene Nuss zaehlt 3. */
+#define NUM_ITEMS   8
+#define IT_GOLD     8
+#define WORTH(i)    ((i) == IT_GOLD ? 3 : (i) ? 1 : 0)
+
+typedef struct {
+    byte m[NUM_CELLS + 1];      /* Gaenge, G_... */
+    byte it[NUM_CELLS + 1];     /* Vorrat darauf */
+} Board;
+
+static dword sSeed;             /* Zustand; der Start kommt von der Uhr */
+
+/* Zufallszahl 0 .. n-1 */
+static word
+Rnd(word n)
+{
+    sSeed = sSeed * 1664525L + 1013904223L;
+    return (word) (((sSeed >> 17) * n) >> 15);
+}
+
+/* Stueck um k Vierteldrehungen im Uhrzeigersinn drehen */
+static byte
+Turned(byte m, word k)
+{
+    word v = m;
+
+    for (; k; k--) v = ((v << 1) | (v >> 3)) & 15;
+    return (byte) v;
+}
+
+/* Reihe ln: Anfang (dort kommt das neue Stueck hinein), Schritt, Laenge */
+static void
+LineOf(byte ln, byte *start, sbyte *step, byte *num)
+{
+    if (ln < LN_UP) {
+        *start = ln;
+        *step = COLS;
+        *num = ROWS;
+    } else if (ln < LN_RIGHT) {
+        *start = (byte) ((ROWS - 1) * COLS + ln - LN_UP);
+        *step = -COLS;
+        *num = ROWS;
+    } else if (ln < LN_LEFT) {
+        *start = (byte) ((ln - LN_RIGHT) * COLS);
+        *step = 1;
+        *num = COLS;
+    } else {
+        *start = (byte) ((ln - LN_LEFT) * COLS + COLS - 1);
+        *step = -1;
+        *num = COLS;
+    }
+}
+
+/* Dieselbe Reihe von der anderen Seite */
+static byte
+Opposite(byte ln)
+{
+    if (ln == NO_LINE) return NO_LINE;
+    if (ln < LN_RIGHT) return (byte) (ln < LN_UP ? ln + LN_UP : ln - LN_UP);
+    return (byte) (ln < LN_LEFT ? ln + ROWS : ln - ROWS);
+}
+
+/***********************************************************************
+ *              Push
+ ***********************************************************************
+ * ZWECK:       Das freie Stueck in Reihe ln schieben. Was am anderen Ende
+ *              herausfaellt, ist danach das freie Stueck. Tiere fahren mit;
+ *              wer herausfaellt, klettert am Anfang wieder hinein.
+ * PARAMETER:   pos  Stueck, auf dem jedes Tier steht (NO_CELL = keins)
+ ***********************************************************************/
+static void
+Push(Board *bd, byte *pos, byte ln)
+{
+    byte  start, num, c, i, last, m, it;
+    sbyte step;
+
+    LineOf(ln, &start, &step, &num);
+    last = (byte) (start + step * (num - 1));
+    for (i = 0; i < NUM_SEATS; i++) {
+        c = pos[i];
+        if (c == NO_CELL) continue;
+        if ((step == 1 || step == -1) ? (c / COLS != start / COLS)
+                                      : (c % COLS != start % COLS)) continue;
+        pos[i] = (c == last) ? start : (byte) (c + step);
+    }
+    m = bd->m[last];
+    it = bd->it[last];
+    for (c = last; c != start; c = (byte) (c - step)) {
+        bd->m[c] = bd->m[c - step];
+        bd->it[c] = bd->it[c - step];
+    }
+    bd->m[start] = bd->m[SPARE];
+    bd->it[start] = bd->it[SPARE];
+    bd->m[SPARE] = m;
+    bd->it[SPARE] = it;
+}
+
+/***********************************************************************
+ *              Reach
+ ***********************************************************************
+ * ZWECK:       Alle Stuecke suchen, die von from aus zu erreichen sind, das
+ *              naechste zuerst.
+ * PARAMETER:   prev   je Stueck: von wo kommt man dorthin? NO_CELL = gar
+ *                     nicht; from zeigt auf sich selbst
+ *              order  die erreichbaren in der Reihenfolge des Findens
+ * RUECKGABE:   wie viele
+ ***********************************************************************/
+static word
+Reach(const Board *bd, byte from, byte *prev, byte *order)
+{
+    word i, head = 0, tail = 1;
+    byte c, m;
+
+    for (i = 0; i < NUM_CELLS; i++) prev[i] = NO_CELL;
+    prev[from] = from;
+    order[0] = from;
+    while (head < tail) {
+        c = order[head++];
+        m = bd->m[c];
+#define TRY(n)  if (prev[n] == NO_CELL) { prev[n] = c; order[tail++] = (byte) (n); }
+        if ((m & G_N) && c >= COLS && (bd->m[c - COLS] & G_S)) TRY(c - COLS)
+        if ((m & G_E) && (c & (COLS - 1)) != COLS - 1 && (bd->m[c + 1] & G_W)) TRY(c + 1)
+        if ((m & G_S) && c < NUM_CELLS - COLS && (bd->m[c + COLS] & G_N)) TRY(c + COLS)
+        if ((m & G_W) && (c & (COLS - 1)) && (bd->m[c - 1] & G_E)) TRY(c - 1)
+#undef TRY
+    }
+    return tail;
+}
+
+/* Weg von from nach to in path eintragen, ohne from. RUECKGABE: Laenge */
+static word
+PathTo(const byte *prev, byte from, byte to, byte *path)
+{
+    word n = 0, i;
+    byte c;
+
+    for (c = to; c != from; c = prev[c]) n++;
+    for (i = n, c = to; i; c = prev[c]) path[--i] = c;
+    return n;
+}
+
+/* Ein neues Feld: 16 gerade, 19 Kurven, 18 Abzweige, 4 Kreuzungen */
+static void
+MakeBoard(Board *bd)
+{
+    static const byte kinds[4] = { 5, 3, 7, 15 };
+    static const byte nums[4] = { 16, 19, 18, 4 };
+    word i, k, n = 0;
+    byte t;
+
+    for (k = 0; k < 4; k++) {
+        for (i = 0; i < nums[k]; i++) bd->m[n++] = Turned(kinds[k], Rnd(4));
+    }
+    for (i = NUM_CELLS; i; i--) {
+        k = Rnd(i + 1);
+        t = bd->m[i];
+        bd->m[i] = bd->m[k];
+        bd->m[k] = t;
+    }
+    for (i = 0; i <= NUM_CELLS; i++) bd->it[i] = 0;
+}
+
+/* Freies Stueck fuer einen neuen Vorrat: nichts darauf und kein Tier
+ * hoechstens zwei Schritte daneben, solange sich so eins findet */
+static byte
+FreeCell(const Board *bd, const byte *pos)
+{
+    word  tries, i;
+    byte  c;
+    sword dx, dy;
+
+    for (tries = 0; tries < 300; tries++) {
+        c = (byte) Rnd(NUM_CELLS);
+        if (bd->it[c]) continue;
+        for (i = 0; i < NUM_SEATS; i++) {
+            if (pos[i] == NO_CELL) continue;
+            dx = (sword) (pos[i] % COLS) - (sword) (c % COLS);
+            dy = (sword) (pos[i] / COLS) - (sword) (c / COLS);
+            if (dx < 0) dx = -dx;
+            if (dy < 0) dy = -dy;
+            if (dx + dy == 0 || (tries < 100 && dx + dy < 3)) break;
+        }
+        if (i == NUM_SEATS) return c;
+    }
+    return NO_CELL;
+}
+
+/***********************************************************************
+ *              Der Computer
+ ***********************************************************************/
+
+/* Auftrag. id steht ganz vorn, siehe MSG_WGP_THINK in wuehl.goc */
+typedef struct {
+    word  id;
+    Board bd;
+    byte  pos[NUM_SEATS];
+    byte  score[NUM_SEATS];
+    byte  turn;
+    byte  ban;                  /* Reihe, die gerade gesperrt ist */
+    byte  goal;
+    byte  level;
+} Job;
+
+/* Antwort: freies Stueck so oft drehen, in Reihe schieben, dorthin gehen */
+typedef struct {
+    byte  turns;
+    byte  line;
+    byte  to;
+} Plan;
+
+static volatile word sWantId;   /* dieser Auftrag gilt noch */
+
+/* Staerken: Streuung der Bewertung, wie oft irgendetwas gemacht wird (in
+ * Prozent), wie viele gute Zuege auch gegen den naechsten Spieler geprueft
+ * werden */
+typedef struct {
+    word noise;
+    byte slip, look;
+} Level;
+#define NUM_LEVELS  4
+static const Level levelTab[NUM_LEVELS] = {
+    { 260, 45, 0 }, { 110, 15, 0 }, { 12, 0, 0 }, { 0, 0, 10 }
+};
+
+/* Wie gut steht es sich auf c? Je naeher am Rest der Vorraete, desto
+ * besser: 0 .. 40 */
+static sword
+Near(const Board *bd, byte c)
+{
+    word  i;
+    sword dx, dy, d, best = 40, v = 0;
+
+    for (i = 0; i < NUM_CELLS; i++) {
+        if (!bd->it[i] || i == c) continue;
+        dx = (sword) (i & (COLS - 1)) - (sword) (c & (COLS - 1));
+        dy = (sword) (i / COLS) - (sword) (c / COLS);
+        if (dx < 0) dx = -dx;
+        if (dy < 0) dy = -dy;
+        d = (dx + dy) * 3;
+        if (d < best) best = d;
+        v += (40 - d) / 8;
+    }
+    v = 40 - best + v / 4;
+    return v;
+}
+
+/***********************************************************************
+ *              BestWalk
+ ***********************************************************************
+ * ZWECK:       Das beste Ziel fuer einen Gang ab from.
+ * PARAMETER:   need  so viele Punkte fehlen noch zum Sieg
+ *              to    hier kommt das Ziel hinein, NULL = nur bewerten
+ * RUECKGABE:   Wert: 100 je Punkt, dazu die Lage danach
+ ***********************************************************************/
+static sword
+BestWalk(const Board *bd, byte from, word need, byte *to)
+{
+    byte  prev[NUM_CELLS], order[NUM_CELLS], got[NUM_CELLS];
+    word  n, i;
+    byte  c;
+    sword v, best = -1;
+
+    n = Reach(bd, from, prev, order);
+    for (i = 0; i < n; i++) {
+        c = order[i];
+        got[c] = (byte) ((i ? got[prev[c]] : 0) + WORTH(bd->it[c]));
+        v = (sword) got[c] * 100;
+        if (got[c] >= need) v += 10000;
+        if (v + 60 < best) continue;            /* lohnt nicht mehr */
+        if (to) v += Near(bd, c);
+        if (v > best) {
+            best = v;
+            if (to) *to = c;
+        }
+    }
+    return best;
+}
+
+/* So viele verschiedene Lagen hat ein Stueck */
+static word
+NumTurns(byte m)
+{
+    return (m == 15) ? 1 : (m == 5 || m == 10) ? 2 : 4;
+}
+
+/* Was kann der Spieler who aus dieser Stellung hoechstens holen? */
+static sword
+Threat(const Board *bd, const byte *pos, word who, byte ban, word need)
+{
+    Board b;
+    byte  p[NUM_SEATS], ln;
+    word  t, n = NumTurns(bd->m[SPARE]), i;
+    sword v, best = 0;
+
+    for (ln = 0; ln < NUM_LINES; ln++) {
+        if (ln == ban) continue;
+        for (t = 0; t < n; t++) {
+            b = *bd;
+            for (i = 0; i < NUM_SEATS; i++) p[i] = pos[i];
+            b.m[SPARE] = Turned(b.m[SPARE], t);
+            Push(&b, p, ln);
+            v = BestWalk(&b, p[who], need, 0);
+            if (v > best) best = v;
+        }
+    }
+    return best;
+}
+
+/***********************************************************************
+ *              Think
+ ***********************************************************************
+ * ZWECK:       Fuer den Spieler job->turn alle Reihen und Lagen
+ *              ausprobieren und die beste nehmen.
+ * RUECKGABE:   FALSE = der Auftrag gilt nicht mehr (sWantId)
+ ***********************************************************************/
+#define MAX_LOOK    10
+static Boolean
+Think(const Job *job, Plan *plan)
+{
+    const Level *lv = &levelTab[job->level];
+    Board  b;
+    Plan   top[MAX_LOOK], cur;
+    sword  val[MAX_LOOK], v, best;
+    byte   p[NUM_SEATS], ln;
+    word   t, n = NumTurns(job->bd.m[SPARE]), i, k, num = 0, next;
+    word   keep = lv->look ? lv->look : 1;
+    word   need = (job->goal > job->score[job->turn]) ? job->goal - job->score[job->turn] : 1;
+    Boolean slip = (Rnd(100) < lv->slip);
+
+    for (ln = 0; ln < NUM_LINES; ln++) {
+        if (ln == job->ban) continue;
+        if (job->id != sWantId) return FALSE;
+        for (t = 0; t < n; t++) {
+            b = job->bd;
+            for (i = 0; i < NUM_SEATS; i++) p[i] = job->pos[i];
+            b.m[SPARE] = Turned(b.m[SPARE], t);
+            Push(&b, p, ln);
+            cur.turns = (byte) t;
+            cur.line = ln;
+            v = BestWalk(&b, p[job->turn], need, &cur.to);
+            if (slip) v = (sword) Rnd(1000);
+            else if (lv->noise) v += (sword) Rnd(lv->noise);
+            /* einsortieren, die besten zuerst */
+            if (num == keep && v <= val[num - 1]) continue;
+            if (num < keep) num++;
+            for (k = num - 1; k && val[k - 1] < v; k--) {
+                val[k] = val[k - 1];
+                top[k] = top[k - 1];
+            }
+            val[k] = v;
+            top[k] = cur;
+        }
+    }
+    *plan = top[0];
+    if (!lv->look) return TRUE;
+
+    /* Die besten noch einmal: Was laesst das dem naechsten Spieler? */
+    next = job->turn;
+    do {
+        next = (next + 1) % NUM_SEATS;
+    } while (job->pos[next] == NO_CELL);
+    best = -32000;
+    for (k = 0; k < num; k++) {
+        if (job->id != sWantId) return FALSE;
+        if (val[k] >= 10000) {                  /* gewinnt */
+            *plan = top[k];
+            return TRUE;
+        }
+        b = job->bd;
+        for (i = 0; i < NUM_SEATS; i++) p[i] = job->pos[i];
+        b.m[SPARE] = Turned(b.m[SPARE], top[k].turns);
+        Push(&b, p, top[k].line);
+        /* einsammeln, was auf dem Weg liegt */
+        {
+            byte prev[NUM_CELLS], order[NUM_CELLS], path[NUM_CELLS];
+
+            Reach(&b, p[job->turn], prev, order);
+            i = PathTo(prev, p[job->turn], top[k].to, path);
+            b.it[p[job->turn]] = 0;
+            while (i) b.it[path[--i]] = 0;
+        }
+        p[job->turn] = top[k].to;
+        t = (job->goal > job->score[next]) ? job->goal - job->score[next] : 1;
+        v = Threat(&b, p, next, Opposite(top[k].line), t);
+        v = val[k] - ((v >= 10000) ? 5000 : v / 2);
+        if (v > best) {
+            best = v;
+            *plan = top[k];
+        }
+    }
+    return TRUE;
+}
+
+#pragma code_seg()

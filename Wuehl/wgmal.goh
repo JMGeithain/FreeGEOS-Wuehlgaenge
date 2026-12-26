@@ -1,0 +1,446 @@
+/***********************************************************************
+ *
+ *  PROJEKT:   Wuehlgaenge 1.0 fuer FreeGEOS
+ *  DATEI:     wgmal.goh  -  Bilder im Speicher zusammensetzen
+ *
+ *  Ein Stueck Spielfeld entsteht in einem eigenen Speicherblock, ein Byte
+ *  je Punkt, und kommt dann mit einem einzigen GrDrawBitmap auf den
+ *  Bildschirm. So flackert nichts.
+ *
+ *  Ablauf (siehe Compose in wgbild.goh):
+ *      CanvasOpen(l, t, r, b)      Stueck festlegen, Block sperren
+ *      FillBox, DrawSprite ...     hineinmalen, Koordinaten des Fensters
+ *      CanvasClip(l, t, r, b)      eine Weile nur in diesem Teil malen
+ *      CanvasShow()                auf den Bildschirm, Block freigeben
+ *
+ *  Farben sind Nummern der GEOS-Palette (0-15 Standardfarben, 16-31 grau,
+ *  ab 40 Wuerfel aus 6 x 6 x 6). Ein "Paar" enthaelt zwei Farben, die sich
+ *  schachbrettartig abwechseln; so entstehen mit 16 Farben Mischtoene.
+ *
+ ***********************************************************************/
+
+#pragma code_seg("DrawCode")
+
+#define CANVAS_MAX  56000U      /* groesstes Stueck in Bytes */
+
+/* Farbe des Wuerfels, r, g, b = 0 .. 5 (Rot, Gruen, Blau in Schritten von 51) */
+#define P(r, g, b)  (40 + 36 * (r) + 6 * (g) + (b))
+
+/* Farbtabellen haben drei Bytes je Farbe: zwei Standardfarben fuer den
+ * 16-Farben-Satz (gleich = glatt) und eine Palettennummer fuer den anderen */
+#define CSIZE       3
+static word
+PairOf(const byte *c)
+{
+    return sRgb ? c[2] * 0x101 : c[0] | (c[1] << 8);
+}
+
+/* Das Stueck, in das gerade gemalt wird */
+static MemHandle sCanvas;               /* Bitmap-Kopf und Punkte */
+static byte     *cvP;                   /* erster Punkt */
+static sword     cvL, cvT, cvR, cvB;    /* Rechteck, r/b ausschliesslich */
+static word      cvW;                   /* Breite, r - l */
+static word      cvS;                   /* Bytes je Zeile im Speicher */
+
+/* Rechteck l..b fuellen; was ausserhalb liegt, wird abgeschnitten */
+static void
+FillBox(sword l, sword t, sword r, sword b, word pair)
+{
+    byte *d;
+    word  n;
+
+    if (l < cvL) l = cvL;
+    if (t < cvT) t = cvT;
+    if (r > cvR) r = cvR;
+    if (b > cvB) b = cvB;
+    if (l >= r || t >= b) return;
+    n = r - l;
+    d = cvP + (word) (t - cvT) * cvS + (word) (l - cvL);
+    if ((l + t) & 1) pair = (pair >> 8) | (pair << 8);
+    for (; t < b; t++) {
+        FillPair(d, pair, n);
+        d += cvS;
+        pair = (pair >> 8) | (pair << 8);
+    }
+}
+
+/***********************************************************************
+ *              Schatten und Leuchten
+ ***********************************************************************/
+
+/* Je Farbe der Palette: wie sieht sie im Schatten aus, wie hinterlegt? */
+static byte toneTab[4][256];
+#define TONE_DARK   0           /* Schatten */
+#define TONE_LAST   1           /* sanft aufgehellt */
+#define TONE_GLOW   2           /* leuchtet golden */
+#define TONE_WAY    3           /* nur der helle Boden der Gaenge leuchtet */
+/* Mit 16 Farben wird statt dessen jeder zweite Punkt so gefaerbt */
+static const byte tone16[3] = { C_BLACK, C_LIGHT_GRAY, C_YELLOW };
+/* ... und der Boden (gelb) wird zu Weiss und Gelb gemischt */
+
+/* a zum Anteil k / 16 mit der Farbe (r, g, b) in Stufen 0 .. 15 mischen */
+static byte
+Blend(word c, word k, word r, word g, word b)
+{
+    word cr, cg, cb;
+
+    if (c < 32) cr = cg = cb = (c < 16) ? 0 : c - 16;
+    else {
+        cr = (c - 40) / 36 * 3;
+        cg = (c - 40) / 6 % 6 * 3;
+        cb = (c - 40) % 6 * 3;
+    }
+    cr = (cr * (16 - k) + r * k + 24) / 48;
+    cg = (cg * (16 - k) + g * k + 24) / 48;
+    cb = (cb * (16 - k) + b * k + 24) / 48;
+    return (byte) P(cr, cg, cb);
+}
+
+static void
+InitTones(void)
+{
+    word c, r, g, b;
+
+    for (c = 0; c < 256; c++) {
+        toneTab[TONE_WAY][c] = (byte) c;
+        if (c > 31 && c < 40) continue;         /* unbenutzt */
+        toneTab[TONE_DARK][c] = Blend(c, 7, 0, 1, 1);
+        toneTab[TONE_LAST][c] = Blend(c, 5, 15, 12, 7);
+        toneTab[TONE_GLOW][c] = Blend(c, 8, 15, 13, 3);
+        if (c < 40) continue;
+        /* Sandfarben: viel Rot, deutlich weniger Blau */
+        r = (c - 40) / 36;
+        g = (c - 40) / 6 % 6;
+        b = (c - 40) % 6;
+        if (r >= 4 && g >= 3 && r >= b + 2) toneTab[TONE_WAY][c] = Blend(c, 9, 15, 15, 5);
+    }
+}
+
+/* Punkte l .. r-1 der Zeile y toenen, auf das Stueck begrenzt */
+static void
+ToneSpan(sword y, sword l, sword r, word tone)
+{
+    byte *d;
+
+    if (y < cvT || y >= cvB) return;
+    if (l < cvL) l = cvL;
+    if (r > cvR) r = cvR;
+    if (l >= r) return;
+    d = cvP + (word) (y - cvT) * cvS + (word) (l - cvL);
+    if (sRgb) {
+        MapBytes(d, toneTab[tone], r - l);
+    } else if (tone == TONE_WAY) {
+        for (; l < r; l++, d++) {
+            if (*d == C_YELLOW && !((l + y) & 1)) *d = C_WHITE;
+        }
+    } else {
+        if ((l + y) & 1) l++, d++;
+        for (; l < r; l += 2, d += 2) *d = tone16[tone];
+    }
+}
+
+static void
+ToneBox(sword l, sword t, sword r, sword b, word tone)
+{
+    for (; t < b; t++) ToneSpan(t, l, r, tone);
+}
+
+/* Halbe Breite eines Kreises vom Radius 255 in der Hoehe 0 .. 63 (von 64) */
+static const byte circle[64] = {
+    255,255,255,255,255,254,254,253,253,252,252,251,250,250,249,248,
+    247,246,245,244,242,241,239,238,236,235,233,231,229,227,225,223,
+    221,218,216,213,211,208,205,202,199,196,192,189,185,181,177,173,
+    169,164,159,154,149,143,137,130,123,116,108,99,89,77,63,45
+};
+
+/* Ellipse toenen, Mitte x, y */
+static void
+ToneOval(sword x, sword y, sword rx, sword ry, word tone)
+{
+    sword i, w;
+
+    if (ry < 1) return;
+    for (i = -ry; i <= ry; i++) {
+        if (y + i < cvT || y + i >= cvB) continue;
+        w = (sword) ((word) (i < 0 ? -i : i) * 63 / (word) ry);
+        w = (sword) ((word) circle[w] * (word) rx / 255);
+        ToneSpan(y + i, x - w, x + w + 1, tone);
+    }
+}
+
+/***********************************************************************
+ *              DrawRuns
+ ***********************************************************************
+ * ZWECK:       Eine Zeile aus Lauflaengen malen, auf das Stueck begrenzt.
+ * PARAMETER:   p   die Zeile: Bytes
+ *                    0           Ende
+ *                    1 .. 63     so viele Punkte ueberspringen
+ *                    64 .. 127   n - 63 Punkte in der folgenden Farbe
+ *                    128 .. 255  n - 127 einzelne Farben folgen
+ *              d   Anfang der Zeile im Stueck
+ *              x   wo die Zeile beginnt, ab der linken Kante des Stuecks
+ ***********************************************************************/
+static void
+DrawRuns(const byte *p, byte *d, sword x)
+{
+    word  k;
+    sword n, a, e, w = (sword) cvW;
+
+    while (x < w && (k = *p++) != 0) {
+        if (k < 64) {
+            x += k;
+            continue;
+        }
+        if (k < 128) {
+            n = k - 63;
+            a = (x < 0) ? 0 : x;
+            e = (x + n > w) ? w : x + n;
+            if (a < e) FillPair(d + a, *p * 0x101, e - a);
+            p++;
+        } else {
+            n = k - 127;
+            a = (x < 0) ? 0 : x;
+            e = (x + n > w) ? w : x + n;
+            if (a < e) CopyFwd(d + a, p + (a - x), e - a);
+            p += n;
+        }
+        x += n;
+    }
+}
+
+/* Bild nr so malen, dass sein Bezugspunkt auf x, y liegt. Der Bilderblock
+ * wird nur dafuer gesperrt; GEOS darf ihn danach wieder auslagern. */
+static void
+DrawSprite(word nr, sword x, sword y)
+{
+    optr        o;
+    const byte *p;
+    byte       *d;
+    sword       t, b;
+
+    x -= SPR_X(nr);
+    y -= SPR_Y(nr);
+    t = y;
+    b = y + SPR_H(nr);
+    if (t < cvT) t = cvT;
+    if (b > cvB) b = cvB;
+    if (t >= b || x >= cvR || x + SPR_W(nr) <= cvL) return;
+    o = sprTab[sRgb][szi][nr];
+    MemLock(OptrToHandle(o));
+    p = (const byte *) LMemDeref(o);
+    d = cvP + (word) (t - cvT) * cvS;
+    for (; t < b; t++) {
+        /* am Anfang steht die Lage der Zeilen, je ein Wort */
+        DrawRuns(p + ((const word *) p)[t - y], d, x - cvL);
+        d += cvS;
+    }
+    MemUnlock(OptrToHandle(o));
+}
+
+/* Rechteck, das Bild nr dabei bedeckt */
+static void
+SpriteBox(word nr, sword x, sword y, Box *b)
+{
+    b->l = x - SPR_X(nr);
+    b->t = y - SPR_Y(nr);
+    b->r = b->l + SPR_W(nr);
+    b->b = b->t + SPR_H(nr);
+}
+
+/* Stueck beginnen. RUECKGABE: FALSE = kein Speicher */
+static Boolean
+CanvasOpen(sword l, sword t, sword r, sword b)
+{
+    if (!sCanvas) {
+        sCanvas = MemAlloc(CANVAS_MAX + sizeof(Bitmap), HF_SWAPABLE, 0);
+        if (!sCanvas) return FALSE;
+    }
+    cvP = (byte *) MemLock(sCanvas) + sizeof(Bitmap);
+    cvL = l;
+    cvT = t;
+    cvR = r;
+    cvB = b;
+    cvW = cvS = r - l;
+    return TRUE;
+}
+
+/* Bis CanvasUnclip nur im Rechteck l..b malen. RUECKGABE: FALSE = davon ist
+ * hier nichts zu sehen, dann bleibt alles, wie es war. */
+static byte *cvKeepP;
+static sword cvKeep[4];
+static Boolean
+CanvasClip(sword l, sword t, sword r, sword b)
+{
+    if (l < cvL) l = cvL;
+    if (t < cvT) t = cvT;
+    if (r > cvR) r = cvR;
+    if (b > cvB) b = cvB;
+    if (l >= r || t >= b) return FALSE;
+    cvKeepP = cvP;
+    cvKeep[0] = cvL;
+    cvKeep[1] = cvT;
+    cvKeep[2] = cvR;
+    cvKeep[3] = cvB;
+    cvP += (word) (t - cvT) * cvS + (word) (l - cvL);
+    cvL = l;
+    cvT = t;
+    cvR = r;
+    cvB = b;
+    cvW = r - l;
+    return TRUE;
+}
+static void
+CanvasUnclip(void)
+{
+    cvP = cvKeepP;
+    cvL = cvKeep[0];
+    cvT = cvKeep[1];
+    cvR = cvKeep[2];
+    cvB = cvKeep[3];
+    cvW = cvR - cvL;
+}
+
+/***********************************************************************
+ *              Gedrehte Erdstuecke
+ ***********************************************************************/
+
+/* Bild zu den Gaengen eines Stuecks (wgregel.goh) */
+static const byte tileSpr[16] = {
+    SP_TILE15, SP_TILE15, SP_TILE15, SP_TILE3, SP_TILE15, SP_TILE5, SP_TILE6, SP_TILE7,
+    SP_TILE15, SP_TILE9, SP_TILE10, SP_TILE11, SP_TILE12, SP_TILE13, SP_TILE14, SP_TILE15
+};
+
+static MemHandle sTile;                 /* ein Stueck, ausgepackt */
+static byte      sTileMask;             /* und zwar dieses, 0 = keins */
+
+/* Stueck mask nach sTile auspacken. RUECKGABE: FALSE = kein Speicher */
+static Boolean
+UnpackTile(byte mask)
+{
+    byte *p = cvP;
+    sword l = cvL, t = cvT, r = cvR, b = cvB;
+    word  w = cvW, s = cvS;
+
+    if (!sTile) {
+        sTile = MemAlloc(103 * 103, HF_SWAPABLE, 0);    /* groesster Massstab */
+        if (!sTile) return FALSE;
+        sTileMask = 0;
+    }
+    if (sTileMask == mask) return TRUE;
+    /* einfach so tun, als waere sTile das Stueck Spielfeld */
+    cvP = (byte *) MemLock(sTile);
+    cvL = cvT = 0;
+    cvR = cvB = cell;
+    cvW = cvS = cell;
+    DrawSprite(tileSpr[mask], cell / 2, cell / 2);
+    MemUnlock(sTile);
+    sTileMask = mask;
+    cvP = p;
+    cvL = l;
+    cvT = t;
+    cvR = r;
+    cvB = b;
+    cvW = w;
+    cvS = s;
+    return TRUE;
+}
+
+/***********************************************************************
+ *              DrawTurned
+ ***********************************************************************
+ * ZWECK:       Ein Stueck gedreht und verkleinert malen.
+ * PARAMETER:   x, y   Mitte
+ *              angle  Winkel, 65536 = volle Drehung im Uhrzeigersinn
+ *              size   Groesse in 1/256; 0 = so gross, dass es beim Drehen
+ *                     genau in sein Feld passt
+ ***********************************************************************/
+static void
+DrawTurned(byte mask, sword x, sword y, word angle, word size)
+{
+    sword s = Sin(angle), c = Sin(angle + 0x4000), as, ac;
+    sword half, dx, dy, l, r, t, b;
+    word  u, v, us, vs, cl = cell;
+    byte *d, *q;
+    const byte *src;
+
+    as = (s < 0) ? -s : s;
+    ac = (c < 0) ? -c : c;
+    if (!size) size = (word) (256L * EINS / ((dword) (word) as + (word) ac));
+    if (size < 24) return;
+    /* so weit reicht es von der Mitte nach allen Seiten */
+    half = (sword) (((dword) cl * size >> 9) * ((dword) (word) as + (word) ac) / EINS) + 1;
+    l = x - half;
+    r = x + half + 1;
+    t = y - half;
+    b = y + half + 1;
+    if (l < cvL) l = cvL;
+    if (t < cvT) t = cvT;
+    if (r > cvR) r = cvR;
+    if (b > cvB) b = cvB;
+    if (l >= r || t >= b || !UnpackTile(mask)) return;
+
+    /* Schritt im Stueck fuer einen Punkt nach rechts, in 1/256 */
+    c = (sword) ((sdword) (c >> 6) * 256 / (sword) size);
+    s = (sword) ((sdword) (s >> 6) * 256 / (sword) size);
+    src = (const byte *) MemLock(sTile);
+    dx = l - x;
+    dy = t - y;
+    us = (word) (cl * 128 + 128) + (word) (dx * c + dy * s);
+    vs = (word) (cl * 128 + 128) + (word) (dy * c - dx * s);
+    d = cvP + (word) (t - cvT) * cvS + (word) (l - cvL);
+    for (; t < b; t++, d += cvS) {
+        u = us;
+        v = vs;
+        for (q = d; q < d + (r - l); q++) {
+            /* links und oben vom Stueck laufen u, v unter 0 und werden als
+             * word sehr gross; so genuegt je ein Vergleich */
+            if ((u >> 8) < cl && (v >> 8) < cl) *q = src[(v >> 8) * cl + (u >> 8)];
+            u += (word) c;
+            v -= (word) s;
+        }
+        us += (word) s;
+        vs += (word) c;
+    }
+    MemUnlock(sTile);
+}
+
+/* Stueck ohne Drehung, x, y = linke obere Ecke */
+static void
+DrawTile(byte mask, sword x, sword y)
+{
+    DrawSprite(tileSpr[mask], x + cell / 2, y + cell / 2);
+}
+
+/* Fertiges Stueck mit curGs auf den Bildschirm bringen */
+static void
+CanvasShow(void)
+{
+    Bitmap *bm = (Bitmap *) (cvP - sizeof(Bitmap));
+    byte   *s, *d;
+    word    n;
+
+    bm->B_width = cvW;
+    bm->B_height = cvB - cvT;
+    bm->B_compact = BMC_UNCOMPACTED;
+    bm->B_type = BMF_8BIT;
+    if (!sRgb) {                /* 16 Farben: zwei Punkte in ein Byte */
+        bm->B_type = BMF_4BIT;
+        s = d = cvP;
+        for (n = cvW / 2 * (word) (cvB - cvT); n; n--) {
+            *d++ = (s[0] << 4) | s[1];
+            s += 2;
+        }
+    }
+    GrDrawBitmap(curGs, cvL, cvT, bm, 0);
+    MemUnlock(sCanvas);
+}
+
+static void
+CanvasFree(void)
+{
+    if (sCanvas) MemFree(sCanvas);
+    if (sTile) MemFree(sTile);
+    sCanvas = sTile = NullHandle;
+}
+
+#pragma code_seg()

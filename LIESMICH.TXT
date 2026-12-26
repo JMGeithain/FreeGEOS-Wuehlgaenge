@@ -1,0 +1,25 @@
+WšHLGNGE 1.0 FšR FREEGEOS
+==========================
+
+Ein Schiebe-Labyrinth unter der Wiese: Maulwurf, Hamster, Kaninchen und
+Dachs sammeln Vorr„te fr den Winter. 2 bis 4 Spieler, Mensch oder Computer.
+
+INSTALLATION
+  WUEHL.GEO in den Ordner WORLD der FreeGEOS-Installation kopieren
+  und "Whlg„nge" ”ffnen.
+  WUEHLEC.GEO ist die Fehlerprf-Version.
+
+BEDIENUNG
+  Klick auf freies Stck, D   drehen (auch rechte Maustaste, Leertaste)
+  Klick auf einen Pfeil       Reihe schieben
+  Klick auf leuchtendes Feld  hinlaufen und einsammeln
+  Pfeiltasten, Eingabe        ausw„hlen und best„tigen
+  B, Esc                      stehen bleiben
+  H                           Tipp
+  N, F2                       neues Spiel
+  V                           volle Fenstergr”áe ein/aus
+  T                           T”ne ein/aus
+
+GEOS.INI  [Wuehlgaenge]  Spielstand und Optionen
+
+2026 (c) by M”llerjaner - Johannes M”ller, Syhra
