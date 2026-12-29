@@ -1,5 +1,5 @@
-WöHLGéNGE 1.1 FöR FREEGEOS
-==========================
+WöHLGéNGE 1.1.1 FöR FREEGEOS
+============================
 
 Ein Schiebe-Labyrinth unter der Wiese: Maulwurf, Hamster, Kaninchen und
 Dachs sammeln VorrÑte fÅr den Winter. 2 bis 4 Spieler, Mensch oder Computer.
@@ -8,6 +8,7 @@ INSTALLATION
   WUEHL.GEO in den Ordner WORLD der FreeGEOS-Installation kopieren
   und "WÅhlgÑnge" îffnen.
   WUEHLEC.GEO ist die FehlerprÅf-Version.
+  WUEHLH.000 (Hilfe) in den Ordner USERDATA\HELP kopieren.
 
 BEDIENUNG
   Klick auf freies StÅck, D   drehen (auch rechte Maustaste, Leertaste)
@@ -19,8 +20,10 @@ BEDIENUNG
   N, F2                       neues Spiel
   V                           volle Fenstergrî·e ein/aus
   T                           Tîne ein/aus
+  F1                          Hilfe (auch Fragezeichen)
 
 USERDATA\WUEHL.DAT      Spielstand
 GEOS.INI  [Wuehlgaenge]  Optionen
 
 2026 (c) by Mîllerjaner - Johannes Mîller, Syhra
+Programmiert mit Hilfe von KI (Muse, ChatGPT und Claude)

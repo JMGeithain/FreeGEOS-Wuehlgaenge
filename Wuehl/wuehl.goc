@@ -1,6 +1,6 @@
 /***********************************************************************
  *
- *  PROJEKT:   Wuehlgaenge 1.1 fuer FreeGEOS
+ *  PROJEKT:   Wuehlgaenge 1.1.1 fuer FreeGEOS
  *  DATEI:     wuehl.goc  -  Hauptdatei: Klassen, Oberflaeche, Nachrichten
  *
  *  Ein Schiebespiel unter der Erde: Maulwurf, Hamster, Kaninchen und
@@ -304,17 +304,18 @@
 @object GenInteractionClass WGAboutDialog = {
     GI_visMoniker = "Info \237ber W\237hlg\212nge";
     GI_comp = @WGAboutLine1, @WGAboutLine2, @WGAboutLogoGlyph,
-              @WGAboutLine4, @WGAboutLine5, @WGAboutOK;
+              @WGAboutLine4, @WGAboutLine5, @WGAboutLine6, @WGAboutOK;
     GII_visibility = GIV_DIALOG;
     GII_attrs = @default | GIA_MODAL | GIA_NOT_USER_INITIATABLE;
     HINT_CENTER_CHILDREN_HORIZONTALLY;
     HINT_MINIMUM_SIZE = { SST_PIXELS | 230, 0, 0 };     /* ganzer Titel */
 }
 @object GenGlyphClass WGAboutLine1 = { GI_visMoniker = "W\237hlg\212nge"; }
-@object GenGlyphClass WGAboutLine2 = { GI_visMoniker = "Version 1.1"; }
+@object GenGlyphClass WGAboutLine2 = { GI_visMoniker = "Version 1.1.1"; }
 @object GenGlyphClass WGAboutLogoGlyph = { GI_visMoniker = list { @WGAboutLogo }; }
 @object GenGlyphClass WGAboutLine4 = { GI_visMoniker = "2026 \251 by M\232llerjaner"; }
 @object GenGlyphClass WGAboutLine5 = { GI_visMoniker = "Johannes M\232ller, Syhra"; }
+@object GenGlyphClass WGAboutLine6 = { GI_visMoniker = "Programmiert mit Hilfe von KI (Muse, ChatGPT und Claude)"; }
 /* VMO_CANCEL: auch Esc schliesst das Fenster */
 @object GenTriggerClass WGAboutOK = {
     GI_visMoniker = @VMO_CANCEL, "OK";
@@ -567,6 +568,9 @@
     HINT_MINIMUM_SIZE = { SST_PIXELS | MIN_W, SST_PIXELS | MIN_H, 0 };
     HINT_DEFAULT_FOCUS;
     HINT_DEFAULT_TARGET;
+    /* wie am Hauptfenster: Bei F1 sucht die UI den Kontext am Objekt mit
+     * dem Tastaturfokus, und das ist die Ansicht */
+    ATTR_GEN_HELP_CONTEXT = "TOC";
 }
 
 @end Interface;
@@ -1091,14 +1095,27 @@ FieldInvalid(void)
 }
 
 /* Taste gedrueckt oder losgelassen: ohne Alt/Strg zuerst dem Spielfeld
- * anbieten. Was es nicht kennt, bekommt die Oberklasse (Menuekuerzel). */
+ * anbieten. Was es nicht kennt, bekommt die Oberklasse (Menuekuerzel).
+ * F1 geht als MSG_META_BRING_UP_HELP an das Hauptfenster, genau wie beim
+ * Fragezeichen in der Titelleiste. */
 @method WGContentClass, MSG_META_KBD_CHAR
 {
     if (!(flags & CF_STATE_KEY) &&
         !((flags >> 8) & (SS_LALT | SS_RALT | SS_LCTRL | SS_RCTRL))) {
         if (@call WGField::MSG_WGF_KEY(character, flags)) return;
+        if ((character >> 8) == CS_CONTROL && (byte) character == VC_F1) {
+            if (flags & CF_FIRST_PRESS) @send WGPrimary::MSG_META_BRING_UP_HELP();
+            return;                     /* Wiederholen, Loslassen: nichts */
+        }
     }
     @callsuper();
+}
+
+/* Hat die Ansicht den Fokus, faengt die UI F1 selbst ab und schickt dafuer
+ * diese Nachricht. Auch sie gehoert an das Hauptfenster. */
+@method WGContentClass, MSG_META_BRING_UP_HELP
+{
+    @send WGPrimary::MSG_META_BRING_UP_HELP();
 }
 
 /***********************************************************************
@@ -1257,8 +1274,9 @@ Fullscreen(void)
             if (HumanTurn(PH_PICK)) TryStay();
             else used = FALSE;
             break;
-        case VC_F1:     HelpSendHelpNotification(HT_NORMAL_HELP, "TOC", HELP_FILE);
-                        break;
+        /* F1 steht absichtlich nicht hier: HelpSendHelpNotification() holt
+         * erst Speicher und liest dann die uebergebenen Texte; die koennen
+         * bis dahin verschoben sein (KR-09). Siehe MSG_META_KBD_CHAR. */
         case VC_F2:     @send WGField::MSG_WGF_ASK_NEW(); break;
         default:        used = FALSE;
         }

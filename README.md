@@ -14,6 +14,11 @@ Ein eigenständiges Spiel mit eigenen Regeln, Figuren und Bildern.
 `fertig/wuehl.geo` in den Ordner `WORLD` kopieren und **Wühlgänge** öffnen.
 `wuehlec.geo` ist die Fehlerprüf-Version.
 
+Hilfe: `fertig/WUEHLH.000` in den Ordner `USERDATA\HELP` kopieren. F1 oder das
+Fragezeichen in der Titelleiste öffnet sie.
+
+![Hilfe](bilder/hilfe.png)
+
 ## Regeln
 
 1. **Schieben:** Das freie Erdstück (rechts oben) drehen und auf einen Pfeil am
@@ -39,6 +44,7 @@ Ein eigenständiges Spiel mit eigenen Regeln, Figuren und Bildern.
 | H | Tipp |
 | N, F2 | neues Spiel: Mitspieler, Stärke, Ziel, Regenwurm |
 | V / T | volle Fenstergröße / Töne ein, aus |
+| F1, Fragezeichen | Hilfe |
 
 Ein angefangenes Spiel wird beim Beenden gesichert. Spielstand steht in `USERDATA\WUEHL.DAT`, die Optionen in `GEOS.INI` unter `[Wuehlgaenge]`.
 
@@ -56,6 +62,9 @@ Ein angefangenes Spiel wird beim Beenden gesichert. Spielstand steht in `USERDAT
 | `wgton.goh` | Klänge |
 | `wgsprite.goh`, `wgicon.goh` | erzeugt von `tools/make_sprites.py`, `make_icon.py` |
 | `datei.goh` | Datenblöcke in `USERDATA\WUEHL.DAT`; in mehreren Programmen gleich |
+
+Die Hilfe entsteht aus `hilfe/wuehlgaenge.txt`:
+`python3 tools/hilfe.py hilfe/wuehlgaenge.txt "Wühlgänge Hilfe" fertig/WUEHLH.000`
 
 Alle Texte liegen in Ressourcen (ResEdit), Schrift ist die Systemschrift.
 Kennung `WUEH`, Hersteller-ID 16506.
@@ -82,6 +91,9 @@ Fortsetzen. Die Klänge sind noch nicht angehört.
 
 ## Änderungen
 
+- 1.1.1: Hilfedatei mit Inhaltsverzeichnis und Verweisen. F1 öffnet sie auf demselben Weg
+  wie das Fragezeichen; der alte Aufruf konnte bei installierter Hilfe abstürzen (KR-09).
+  Endemarke im Info-Logo ergänzt, KI-Zeile im Info-Fenster.
 - 1.1: Spielstand steht nicht mehr in der `GEOS.INI`, sondern in `USERDATA\WUEHL.DAT`. Die
   `GEOS.INI` darf höchstens 25 000 Bytes groß werden, sonst startet FreeGEOS nicht.
   Alte Einträge ziehen beim ersten Start von selbst um.

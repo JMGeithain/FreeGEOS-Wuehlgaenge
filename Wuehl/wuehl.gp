@@ -1,6 +1,6 @@
 ##############################################################################
 #
-#  PROJEKT:   Wuehlgaenge 1.1 fuer FreeGEOS
+#  PROJEKT:   Wuehlgaenge 1.1.1 fuer FreeGEOS
 #  DATEI:     wuehl.gp  -  Geode-Parameter fuer den GLUE-Linker
 #
 ##############################################################################

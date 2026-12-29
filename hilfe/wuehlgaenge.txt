@@ -1,0 +1,105 @@
+# TOC | Wühlgänge – Hilfe
+Maulwurf, Hamster, Kaninchen und Dachs sammeln unter der Wiese Vorräte für den Winter. Verschieb die Gänge, bahn dir einen Weg und sammle als Erster genug.
+> Schnell losspielen -> Losspielen
+> Die Gänge verschieben -> Schieben
+> Laufen und sammeln -> Laufen
+> Die Vorräte -> Vorräte
+> Der Regenwurm -> Regenwurm
+> Neues Spiel und Mitspieler -> Neues Spiel
+> Tipps zum Gewinnen -> Tipps
+> Optionen -> Optionen
+> Tasten und Maus -> Tasten
+> Fragen und Antworten -> Fragen
+
+# Losspielen | Schnell losspielen
+1. Klick auf die Tafel **Willkommen unter der Wiese!** oder drück die Leertaste. Du spielst den Maulwurf, Hamster und Kaninchen spielt der Computer.
+2. Rechts oben liegt das freie Erdstück. Dreh es mit **Drehen**, bis es dir passt.
+3. Klick auf einen gelben Pfeil am Rand. Die Reihe rückt ein Feld weiter.
+4. Klick auf ein leuchtendes Feld. Dein Tier läuft hin und sammelt ein, was auf dem Weg liegt.
+Danach sind die anderen dran. In der Leiste oben steht immer, wer am Zug ist und was zu tun ist.
+Weiter: [Die Gänge verschieben](Schieben), [Laufen und sammeln](Laufen)
+
+# Schieben | Die Gänge verschieben
+Jeder Zug beginnt mit dem Schieben. Das freie Erdstück kommt an einer Seite hinein, und was gegenüber herausfällt, ist das nächste freie Stück.
+* **Drehen:** Klick auf das freie Stück oder auf **Drehen**. Die rechte Maustaste dreht es überall.
+* **Vorschau:** Zeig auf einen Pfeil, dann siehst du am Rand, wie das Stück hineinpasst.
+* **Schieben:** Klick auf den Pfeil. Alle Zeilen und Spalten lassen sich von beiden Seiten schieben.
+* **Grauer Stein:** Hier ist gesperrt. Der letzte Zug darf nicht gleich wieder rückgängig gemacht werden.
+Tiere und Vorräte fahren mit. Wer herausfällt, springt auf der anderen Seite wieder hinein. Ein Vorrat, der herausfällt, bleibt auf dem freien Stück liegen und kommt mit ihm zurück.
+Weiter: [Laufen und sammeln](Laufen)
+
+# Laufen | Laufen und sammeln
+Nach dem Schieben leuchten alle Gänge, die dein Tier erreichen kann.
+1. Klick auf ein leuchtendes Feld. Das Tier nimmt den kürzesten Weg dorthin.
+2. Alles, was auf diesem Weg liegt, wandert in deine Kiste.
+Du läufst nur einmal je Zug. Willst du nicht laufen, klick auf **Bleiben** oder auf dein eigenes Feld.
+Mehrere Tiere dürfen auf demselben Feld stehen und aneinander vorbeilaufen.
+Siehe auch: [Die Vorräte](Vorräte)
+
+# Vorräte | Die Vorräte
+Es liegen immer fünf Vorräte bereit. Sie gehören niemandem: Wer zuerst hinkommt, darf sie nehmen. Nach jedem Zug fallen neue auf das Feld.
+* **Möhre, Radieschen, Haselnuss, Eichel, Pilz, Heidelbeeren und Erbsen** zählen je eins.
+* **Die goldene Nuss** zählt drei. Sie ist selten.
+Auf dem Schild neben jedem Tier steht, wie viel es schon hat und wie viel es braucht. Wer das Ziel zuerst erreicht, gewinnt sofort.
+Siehe auch: [Neues Spiel und Mitspieler](Neues Spiel)
+
+# Regenwurm | Der Regenwurm
+Waren alle einmal dran, gräbt der Regenwurm mit: Er taucht irgendwo auf und dreht dort das Erdstück um eine Vierteldrehung.
+Er sucht sich nur Stücke aus, auf denen weder ein Tier noch ein Vorrat ist. Vorher weiß niemand, wo er auftaucht.
+Ohne Regenwurm lässt sich genauer planen. Du schaltest ihn beim [neuen Spiel](Neues Spiel) aus.
+
+# Neues Spiel | Neues Spiel und Mitspieler
+Wähl im Menü **Spiel** den Punkt **Neues Spiel** oder drück N.
+* **Namen:** Jedes Tier kann einen eigenen Namen bekommen, höchstens 12 Zeichen.
+* **Mensch, Computer, fehlt:** Leg für jedes Tier fest, wer es spielt. Es spielen immer mindestens zwei mit, notfalls springt der Computer ein.
+* **Computer spielt:** kinderleicht, leicht, stark oder meisterhaft. Das gilt für alle Computerspieler.
+* **Zu sammeln:** 8, 12 oder 18 Vorräte.
+* **Der Regenwurm gräbt mit:** siehe [Der Regenwurm](Regenwurm)
+Am Ende zeigt die Tafel, wer wie oft gewonnen hat. Änderst du einen Namen, zählen die Siege von vorn.
+Hörst du mitten im Spiel auf, geht es beim nächsten Mal am Anfang des laufenden Zuges weiter.
+
+# Tipps | Tipps zum Gewinnen
+* Schau zuerst, was du schon erreichst, und such dann die Reihe, die diesen Weg nicht zerstört.
+* Lass dich mitnehmen: Auf der Reihe, die du schiebst, fährt auch dein Tier ein Feld weiter. Vom Rand springt es sogar auf die andere Seite.
+* Plan den Weg so, dass mehrere Vorräte darauf liegen.
+* Findest du nichts, dann lauf in die Nähe der nächsten Vorräte.
+* Denk an den Nächsten: Lass ihm keinen offenen Weg zur goldenen Nuss.
+Weißt du nicht weiter, hilft **Tipp**. Er dreht das freie Stück passend und zeigt den Pfeil, nach dem Schieben auch das beste Feld.
+
+# Optionen | Optionen
+Im Menü **Optionen** schaltest du ein und aus:
+* **Erreichbare Gänge zeigen:** Ohne das Leuchten musst du die Wege selbst finden.
+* **Schmetterling:** Er flattert ab und zu über die Wiese.
+* **Kurze Animation:** Schieben und Laufen gehen schneller.
+* **Töne:** Klänge zum Spiel.
+* **16 Farben, Viele Farben:** Beim ersten Start wählt das Spiel selbst, was zum Bildschirm passt.
+Die Einstellungen bleiben erhalten.
+
+# Tasten | Tasten und Maus
+**Maus**
+* Klick auf das freie Stück oder rechte Maustaste: drehen
+* Klick auf einen Pfeil: Reihe schieben
+* Klick auf ein leuchtendes Feld: hinlaufen
+* Klick auf ein Tier rechts: streicheln
+**Tasten**
+* D oder Leertaste: freies Stück drehen
+* Pfeiltasten: Pfeil oder Feld auswählen
+* Eingabe: schieben oder loslaufen
+* B oder Esc: stehen bleiben
+* H: Tipp
+* N oder F2: neues Spiel
+* V: volle Fenstergröße ein und aus
+* T: Töne ein und aus
+* F1: diese Hilfe
+
+# Fragen | Fragen und Antworten
+**Warum kann ich hier nicht schieben?**
+Liegt am Rand ein grauer Stein, würde das den letzten Zug rückgängig machen. Nimm eine andere Reihe.
+**Warum läuft mein Tier nicht?**
+Entweder hast du noch nicht geschoben, oder es führt kein Gang zu diesem Feld.
+**Es leuchtet kein Gang**
+Dann ist im Menü [Optionen](Optionen) das Zeigen der erreichbaren Gänge ausgeschaltet.
+**Das Spiel läuft langsam**
+Schalt **Kurze Animation** ein oder verkleinere das Fenster.
+**Wo steht mein Spielstand?**
+In der Datei WUEHL.DAT im Ordner USERDATA.
