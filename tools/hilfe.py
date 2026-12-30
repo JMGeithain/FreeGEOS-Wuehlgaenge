@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Baut aus einer Textdatei eine PC/GEOS-Hilfedatei (ungepackt).
 
-Aufruf: python3 tools/hilfe.py hilfe/help2text.txt "Help2Text Hilfe" H2THILFE.000
+Aufruf: python3 tools/hilfe.py hilfe/wuehlgaenge.txt "Wühlgänge Hilfe" fertig/WUEHLH.000
 
 Regeln fuer den Text (UTF-8, ein Absatz je Zeile):
   # Kontext | Ueberschrift     neues Thema; Kontext hoechstens 20 Zeichen
@@ -64,7 +64,8 @@ def absatz_text():
 C = [zeichen(5), zeichen(10), zeichen(16, 0x30), zeichen(12), zeichen(12, 0x20),
      zeichen(12, 0, 0xAA), zeichen(12, 0, 0xAA)]
 KLEIN, KLEIN10, TITEL, NORMAL, FETT, TOC, VERWEIS = range(7)
-P = [absatz(0, 0, 0, 0, 0, 0), absatz(1, 72, 72, 72, 0, 16), absatz_text(), absatz_text(),
+P = [absatz(0, 0, 0, 0, 0, 0), absatz(1, 72, 72, 72, 0, 16), absatz_text(),
+     absatz(0, 360, 216, 216, 0, 24),        # Listen: Folgezeilen eingerueckt
      absatz(0, 432, 216, 216, 16, 8)]
 LEER, KOPF, TEXT, LISTE, INHALT = range(5)
 
